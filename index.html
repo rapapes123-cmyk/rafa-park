@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siteplan Interaktif</title>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --panel: #ffffff;
+      --text: #1f2933;
+      --muted: #616e7c;
+      --border: #d9e2ec;
+      --tersedia: #22c55e;
+      --dipesan: #f59e0b;
+      --terjual: #ef4444;
+      --fasum: #3b82f6;
+      --primary: #0f766e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 { font-size: 1.1rem; color: var(--primary); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    input, select, button {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    button { cursor: pointer; }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #e9f0ec;
+      touch-action: none;
+    }
+
+    svg { width: 100%; height: 100%; cursor: grab; }
+    svg:active { cursor: grabbing; }
+
+    .lot {
+      stroke: #ffffff;
+      stroke-width: 2;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .lot:hover { opacity: 0.85; stroke: #0f172a; stroke-width: 2.5; }
+    .lot.dim { opacity: 0.22; }
+    .lot.highlight { stroke: #0f172a; stroke-width: 4; }
+
+    .lot-label {
+      font-size: 11px;
+      font-weight: 700;
+      fill: #ffffff;
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .legend {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .zoom-tools {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    aside {
+      width: 300px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    aside h2 { font-size: 1rem; margin-bottom: 10px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 99px;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+
+    @media (max-width: 768px) {
+      main { flex-direction: column; }
+      aside {
+        width: 100%;
+        height: 40%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="projectTitle">Griya Harmoni Residence</h1>
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Cari kavling (mis. A1)..." />
+      <select id="statusFilter">
+        <option value="semua">Semua Status</option>
+        <option value="tersedia">Tersedia</option>
+        <option value="dipesan">Dipesan</option>
+        <option value="terjual">Terjual</option>
+        <option value="fasum">Fasilitas Umum</option>
+      </select>
+    </div>
+  </header>
+
+  <main>
+    <div class="map-wrap">
+      <svg id="siteplanSvg" viewBox="0 0 820 500">
+        <g id="viewport">
+          <!-- Area Jalan & Latar -->
+          <rect x="0" y="0" width="820" height="500" fill="#dbe7df" />
+          <rect x="20" y="150" width="780" height="55" fill="#64748b" rx="6" />
+          <rect x="20" y="330" width="780" height="45" fill="#64748b" rx="6" />
+          <line x1="30" y1="177" x2="790" y2="177" stroke="#f8fafc" stroke-width="2" stroke-dasharray="14 10" />
+          <g id="lotsLayer"></g>
+        </g>
+      </svg>
+
+      <div class="zoom-tools">
+        <button onclick="zoom(1.2)">+</button>
+        <button onclick="zoom(0.8)">−</button>
+        <button onclick="resetView()">Reset</button>
+      </div>
+
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <aside id="detailPanel">
+      <h2>Detail Kavling</h2>
+      <p class="muted">Klik salah satu kavling pada peta untuk melihat tipe rumah, harga, luas, dan status terbarunya.</p>
+    </aside>
+  </main>
+
+  <script>
+    // === DATA KAVLING (EDIT DI SINI) ===
+    const NAMA_PERUMAHAN = "Griya Harmoni Residence";
+
+    // status yang tersedia: "tersedia" | "dipesan" | "terjual" | "fasum"
+    const DATA_KAVLING = [
+      // Blok A - Tipe 45/90
+      { id: "A1", blok: "A", tipe: "45/90", harga: 450000000, status: "tersedia", lt: 90, lb: 45, kt: 2, km: 1, x: 40,  y: 50, w: 90, h: 85, catatan: "Dekat gerbang utama" },
+      { id: "A2", blok: "A", tipe: "45/90", harga: 450000000, status: "dipesan",  lt: 90, lb: 45, kt: 2, km: 1, x: 140, y: 50, w: 90, h: 85, catatan: "Hadap utara" },
+      { id: "A3", blok: "A", tipe: "45/90", harga: 450000000, status: "terjual",  lt: 90, lb: 45, kt: 2, km: 1, x: 240, y: 50, w: 90, h: 85, catatan: "Unit tengah" },
+      { id: "A4", blok: "A", tipe: "45/90", harga: 465000000, status: "tersedia", lt: 90, lb: 45, kt: 2, km: 1, x: 340, y: 50, w: 90, h: 85, catatan: "Posisi hook kecil" },
+
+      // Blok B - Tipe 60/120
+      { id: "B1", blok: "B", tipe: "60/120", harga: 620000000, status: "tersedia", lt: 120, lb: 60, kt: 3, km: 2, x: 40,  y: 220, w: 110, h: 95, catatan: "Dekat taman warga" },
+      { id: "B2", blok: "B", tipe: "60/120", harga: 620000000, status: "terjual",  lt: 120, lb: 60, kt: 3, km: 2, x: 160, y: 220, w: 110, h: 95, catatan: "Hadap selatan" },
+      { id: "B3", blok: "B", tipe: "60/120", harga: 635000000, status: "dipesan",  lt: 120, lb: 60, kt: 3, km: 2, x: 280, y: 220, w: 110, h: 95, catatan: "Akses jalan lebar" },
+
+      // Blok C - Tipe 70/140
+      { id: "C1", blok: "C", tipe: "70/140", harga: 780000000, status: "tersedia", lt: 140, lb: 70, kt: 3, km: 2, x: 40,  y: 390, w: 130, h: 85, catatan: "Cluster eksklusif" },
+      { id: "C2", blok: "C", tipe: "70/140", harga: 780000000, status: "tersedia", lt: 140, lb: 70, kt: 3, km: 2, x: 180, y: 390, w: 130, h: 85, catatan: "Carport muat 2 mobil" },
+      { id: "C3", blok: "C", tipe: "70/140", harga: 795000000, status: "dipesan",  lt: 140, lb: 70, kt: 3, km: 2, x: 320, y: 390, w: 130, h: 85, catatan: "Dekat area hijau" },
+
+      // Fasilitas Umum
+      { id: "MASJID", blok: "Fasum", tipe: "Fasilitas Umum", harga: 0, status: "fasum", lt: 250, lb: 150, kt: 0, km: 0, x: 520, y: 50, w: 240, h: 85, catatan: "Masjid & Area Parkir" },
+      { id: "TAMAN",  blok: "Fasum", tipe: "Fasilitas Umum", harga: 0, status: "fasum", lt: 300, lb: 0,   kt: 0, km: 0, x: 470, y: 220, w: 290, h: 95, catatan: "Taman Bermain & Jogging Track" }
+    ];
+    // === AKHIR BAGIAN DATA ===
+
+    const WARNA_STATUS = {
+      tersedia: "#22c55e",
+      dipesan: "#f59e0b",
+      terjual: "#ef4444",
+      fasum: "#3b82f6"
+    };
+
+    const LABEL_STATUS = {
+      tersedia: "Tersedia",
+      dipesan: "Dipesan",
+      terjual: "Terjual",
+      fasum: "Fasum"
+    };
+
+    document.getElementById("projectTitle").textContent = NAMA_PERUMAHAN;
+    const lotsLayer = document.getElementById("lotsLayer");
+    const detailPanel = document.getElementById("detailPanel");
+    const searchInput = document.getElementById("searchInput");
+    const statusFilter = document.getElementById("statusFilter");
+    const legend = document.getElementById("legend");
+
+    function formatRupiah(num) {
+      if (!num) return "—";
+      return "Rp " + num.toLocaleString("id-ID");
+    }
+
+    function renderLegend() {
+      const counts = { tersedia: 0, dipesan: 0, terjual: 0, fasum: 0 };
+      DATA_KAVLING.forEach(k => counts[k.status]++);
+      legend.innerHTML = Object.keys(counts).map(st => `
+        <div class="legend-item">
+          <span class="dot" style="background:${WARNA_STATUS[st]}"></span>
+          <span>${LABEL_STATUS[st]} (${counts[st]})</span>
+        </div>
+      `).join("");
+    }
+
+    function renderLots() {
+      const q = searchInput.value.trim().toLowerCase();
+      const f = statusFilter.value;
+      lotsLayer.innerHTML = "";
+
+      DATA_KAVLING.forEach(k => {
+        const matchStatus = f === "semua" || k.status === f;
+        const matchSearch = !q || k.id.toLowerCase().includes(q) || k.blok.toLowerCase().includes(q);
+        const dim = !(matchStatus && matchSearch);
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", k.x);
+        rect.setAttribute("y", k.y);
+        rect.setAttribute("width", k.w);
+        rect.setAttribute("height", k.h);
+        rect.setAttribute("rx", 8);
+        rect.setAttribute("fill", WARNA_STATUS[k.status]);
+        rect.classList.add("lot");
+        if (dim) rect.classList.add("dim");
+        if (q && matchSearch && matchStatus) rect.classList.add("highlight");
+        rect.addEventListener("click", () => showDetail(k));
+
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", k.x + k.w / 2);
+        text.setAttribute("y", k.y + k.h / 2);
+        text.classList.add("lot-label");
+        text.textContent = k.id;
+
+        lotsLayer.appendChild(rect);
+        lotsLayer.appendChild(text);
+      });
+    }
+
+    function showDetail(k) {
+      detailPanel.innerHTML = `
+        <h2>Kavling ${k.id}</h2>
+        <span class="badge" style="background:${WARNA_STATUS[k.status]}">${LABEL_STATUS[k.status]}</span>
+        <div class="detail-row"><span>Blok</span><strong>${k.blok}</strong></div>
+        <div class="detail-row"><span>Tipe</span><strong>${k.tipe}</strong></div>
+        <div class="detail-row"><span>Harga</span><strong>${formatRupiah(k.harga)}</strong></div>
+        <div class="detail-row"><span>Luas Tanah</span><strong>${k.lt} m²</strong></div>
+        <div class="detail-row"><span>Luas Bangunan</span><strong>${k.lb} m²</strong></div>
+        ${k.status !== "fasum" ? `
+          <div class="detail-row"><span>Kamar Tidur</span><strong>${k.kt}</strong></div>
+          <div class="detail-row"><span>Kamar Mandi</span><strong>${k.km}</strong></div>
+        ` : ""}
+        <p class="muted" style="margin-top:12px;">${k.catatan}</p>
+      `;
+    }
+
+    // Zoom & Pan sederhana
+    const svg = document.getElementById("siteplanSvg");
+    const viewport = document.getElementById("viewport");
+    let scale = 1, tx = 0, ty = 0, isPanning = false, startX = 0, startY = 0;
+
+    function updateTransform() {
+      viewport.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`);
+    }
+    function zoom(factor) {
+      scale = Math.min(Math.max(scale * factor, 0.6), 3);
+      updateTransform();
+    }
+    function resetView() {
+      scale = 1; tx = 0; ty = 0;
+      updateTransform();
+    }
+
+    svg.addEventListener("pointerdown", e => {
+      if (e.target.classList.contains("lot")) return;
+      isPanning = true;
+      startX = e.clientX - tx;
+      startY = e.clientY - ty;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!isPanning) return;
+      tx = e.clientX - startX;
+      ty = e.clientY - startY;
+      updateTransform();
+    });
+    window.addEventListener("pointerup", () => { isPanning = false; });
+
+    searchInput.addEventListener("input", renderLots);
+    statusFilter.addEventListener("change", renderLots);
+
+    renderLegend();
+    renderLots();
+  </script>
+</body>
+</html>
